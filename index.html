@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guida Preventivi V23 (Stabile)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        :root {
+            --bg-primary: #111827; --bg-secondary: #1f2937; --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af; --accent: #d1ac87; --accent-hover: #e0c5a8;
+        }
+        html { scroll-behavior: smooth; }
+        body { 
+            font-family: 'Roboto', sans-serif; 
+            background-color: var(--bg-primary); 
+            color: var(--text-primary);
+            font-size: 16px;
+        }
+        h1, h2, h3, h4, .font-display { font-family: 'Playfair Display', serif; }
+        .step-view { display: none; }
+        .step-view.active { display: block; animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1, transform: translateY(0); } }
+        .card { 
+            background-color: var(--bg-secondary); 
+            border: 1px solid #374151; 
+            transition: all 0.3s ease; 
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+        .card.interactive:hover { border-color: var(--accent); transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+        .btn { padding: 0.75rem 1.5rem; border-radius: 0.375rem; font-weight: 500; transition: all 0.2s; cursor: pointer; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
+        .btn:disabled { background-color: #374151; color: #6b7280; cursor: not-allowed; border-color: #374151;}
+        .btn-primary { background-color: var(--accent); color: var(--bg-primary); }
+        .btn-primary:hover:not(:disabled) { background-color: var(--accent-hover); }
+        .btn-secondary { background-color: transparent; border: 1px solid var(--accent); color: var(--accent); }
+        .btn-secondary:hover:not(:disabled) { background-color: var(--accent); color: var(--bg-primary); }
+        .modal { background-color: rgba(0,0,0,0.8); backdrop-filter: blur(5px); }
+        .input-field { background-color: #111827; border: 1px solid #374151; color: var(--text-primary); padding: 0.75rem; border-radius: 0.375rem; }
+        textarea.input-field { min-height: 120px; }
+        [contenteditable]:focus { outline: 2px solid var(--accent); background-color: #374151; border-radius: 4px; padding: 0 4px; }
+        
+        .loader { width: 48px; height: 48px; border: 5px solid var(--text-primary); border-bottom-color: var(--accent); border-radius: 50%; display: inline-block; box-sizing: border-box; animation: rotation 1s linear infinite; }
+        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        @media print {
+            @page {
+                size: A4;
+                margin: 0;
+            }
+            body {
+                background-color: white !important;
+                color: #111827 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            #app, .no-print { display: none !important; }
+            #quote-modal {
+                display: block !important;
+                position: absolute;
+                left: 0; top: 0;
+                width: 100%;
+                background-color: white !important;
+            }
+            #quote-modal-content {
+                width: 100%;
+                max-width: 100%;
+                box-shadow: none;
+                border: none;
+                margin: 0;
+                padding: 2.5cm 2cm;
+                color: #111827 !important;
+                background-color: white !important;
+            }
+            .print-text-black { color: #111827 !important; }
+            .print-bg-accent { background-color: #d1ac87 !important; }
+            .print-text-white { color: white !important; }
+            .print-border-accent { border-color: #d1ac87 !important; }
+            .print-bg-gray { background-color: #f3f4f6 !important; }
+            [contenteditable="true"] { outline: none !important; border: none !important; }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="app" class="max-w-7xl mx-auto p-4 md:p-8">
+        
+        <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-10 gap-4">
+            <h1 class="text-3xl sm:text-4xl font-display text-accent"><i class="fas fa-compass-drafting mr-3"></i>Guida Strategica</h1>
+            <div id="header-actions" class="no-print">
+                 <button id="config-btn" class="btn btn-secondary"><i class="fas fa-cog mr-2"></i>Configura</button>
+            </div>
+        </header>
+
+        <div id="stepper-container" class="w-full mb-8"></div>
+
+        <div id="step-1" class="step-view active">
+            <h2 class="text-2xl sm:text-3xl font-display mb-2">Ciao <span id="user-name-display"></span>, iniziamo.</h2>
+            <p class="text-base sm:text-lg text-secondary mb-8">Seleziona il tipo di servizio fotografico che devi prezzare.</p>
+            <div id="service-selection-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </div>
+        <div id="step-2" class="step-view">
+            <div class="flex items-center gap-4 mb-2">
+                 <button class="btn btn-secondary !p-2 !px-4 back-btn"><i class="fas fa-arrow-left"></i></button>
+                 <h2 class="text-2xl sm:text-3xl font-display">A chi ti rivolgi?</h2>
+            </div>
+            <p class="text-base sm:text-lg text-secondary mb-8 md:ml-16">Il profilo del cliente influenza il valore percepito e il prezzo finale.</p>
+            <div id="client-profile-container" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+        </div>
+        <div id="step-3" class="step-view">
+            </div>
+        
+        <div id="step-4" class="step-view">
+             <div class="flex items-center gap-4 mb-8">
+                 <button class="btn btn-secondary !p-2 !px-4 back-btn"><i class="fas fa-arrow-left"></i></button>
+                 <h2 class="text-2xl sm:text-3xl font-display">Rifinisci il tuo preventivo</h2>
+            </div>
+             <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div id="customization-main-col" class="lg:col-span-2 space-y-6"></div>
+                <div class="lg:col-span-1 bg-secondary p-6 rounded-lg self-start sticky top-8">
+                     <h3 class="text-xl sm:text-2xl font-display mb-6">Riepilogo Finale</h3>
+                     <div id="summary-container" class="space-y-4"></div>
+                     <button id="generate-quote-btn" class="btn btn-primary w-full mt-8 text-lg"><i class="fas fa-file-invoice-dollar mr-2"></i>Genera Anteprima</button>
+                </div>
+             </div>
+        </div>
+    </div>
+
+    <div id="config-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal hidden"></div>
+    <div id="quote-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal hidden overflow-y-auto"></div>
+    <div id="gemini-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal hidden"></div>
+
+
+    <script>
+        // --- CONFIGURAZIONE GLOBALE ---
+        let CONFIG = {
+            photographerName: "Fabio Ronchi",
+            homeAddress: "Via Cascinetta Interna 5, Gattico, Italia",
+            pIva: "IT02735210037",
+            phoneNumber: "3471181949",
+            instagramHandle: "@zavari.ronchi",
+            costPerKm: 0.45,
+            apiKey: null,
+            equipment: `- Fotocamere: Canon 5D Mark IV, Canon 80D
+- Lenti: Canon EF 24-70mm f/2.8L II USM, Canon EF 100-400mm f/4.5-5.6L IS II USM, Canon EF 50mm f/1.4 USM
+- Illuminazione: 2x Flash da studio Godox DP600III-V, 1x Flash a slitta Godox V1 con kit accessori AK-R1
+- Modificatori: Softbox GODOX 60x50cm, Octabox Triopo 90cm, 2x Ombrelli bianchi, 2x Ombrelli silver, 1x Ombrello gold, Snoot, Griglie a nido d'ape, Gelatine colorate e di correzione
+- Supporti: Treppiede Manfrotto 055 con testa a 3 vie, 3x Stativi, Portafondale 3m
+- Altro: Esposimetro, Pannelli riflettenti 5-in-1 (medio e grande), Lightbox piccola, Samsung S25 Ultra con gimbal Aochuan Smart X Pro.`
+        };
+
+        // --- DATABASE ---
+        const DATABASE = {
+          'matrimonio': { name: 'Matrimonio', icon: 'fa-ring', description: 'Servizi completi per matrimoni.', clientMultipliers: { privato: 1.0, pmi: 1.2, corporate: 1.5 }, packages: { portfolio: { name: 'Portfolio Builder', basePrice: 450, description: 'Copertura essenziale della cerimonia e ritratti di coppia.', includedServices: ['copertura-2h', 'consegna-digitale-base'] }, essenziale: { name: 'Essenziale', basePrice: 750, description: 'La copertura indispensabile per i momenti più importanti.', includedServices: ['copertura-4h', 'consegna-digitale-base', 'post-produzione-base'] }, standard: { name: 'Standard', basePrice: 1400, description: 'Il pacchetto più scelto, un racconto completo della giornata.', includedServices: ['copertura-8h', 'consegna-digitale-completa', 'post-produzione-standard', 'stampe-ricordo'] }, premium: { name: 'Premium', basePrice: 2300, description: 'Un\'esperienza completa e senza pensieri, con servizi esclusivi.', includedServices: ['copertura-completa', 'consegna-digitale-completa', 'post-produzione-avanzata', 'album-lusso', 'secondo-fotografo'] } }, extras: { 'copertura-2h': { id: 'copertura-2h', name: 'Copertura 2 ore (Solo Cerimonia)', price: 0 },'copertura-4h': { id: 'copertura-4h', name: 'Copertura 4 ore (Cerimonia + Ritratti)', price: 0 },'copertura-8h': { id: 'copertura-8h', name: 'Copertura 8 ore (Fino al taglio torta)', price: 0 },'copertura-completa': { id: 'copertura-completa', name: 'Copertura completa (Senza limiti di orario)', price: 0 },'consegna-digitale-base': { id: 'consegna-digitale-base', name: 'Galleria online (150 foto elaborate)', price: 0 },'consegna-digitale-completa': { id: 'consegna-digitale-completa', name: 'Galleria online (min. 400 foto elaborate)', price: 0 },'post-produzione-base': { id: 'post-produzione-base', name: 'Post-produzione base', price: 0 },'post-produzione-standard': { id: 'post-produzione-standard', name: 'Post-produzione standard', price: 0 },'post-produzione-avanzata': { id: 'post-produzione-avanzata', name: 'Post-produzione avanzata con ritocco', price: 0 },'stampe-ricordo': { id: 'stampe-ricordo', name: 'Box con 20 stampe fine-art', price: 150, description: 'Un primo assaggio tangibile dei vostri ricordi.' },'album-lusso': { id: 'album-lusso', name: 'Album fotografico 30x20cm', price: 450, description: 'Un album professionale per custodire i vostri ricordi.' },'secondo-fotografo': { id: 'secondo-fotografo', name: 'Secondo fotografo (6 ore)', price: 400, description: 'Per una copertura da più punti di vista e maggiore sicurezza.' },'servizio-prematrimoniale': { id: 'servizio-prematrimoniale', name: 'Servizio prematrimoniale', price: 300, description: 'Per rompere il ghiaccio e avere foto più rilassate.' },'drone': { id: 'drone', name: 'Riprese con drone', price: 350, description: 'Panorami mozzafiato e prospettive uniche.' },'video-reel': { id: 'video-reel', name: 'Video Reel della giornata (1 min)', price: 350, description: 'Un montaggio emozionale dei momenti più belli, perfetto per i social.' } } },
+          'ritratto': { name: 'Ritratto', icon: 'fa-portrait', description: 'Sessioni fotografiche per privati e professionisti.', clientMultipliers: { privato: 1.0, pmi: 1.5, corporate: 2.0 }, packages: { portfolio: { name: 'Solo Scatti', basePrice: 80, description: '30 minuti di sessione, consegna di 3 scatti. Ottimo per iniziare.', includedServices: ['sessione-30m', 'consegna-3-foto'] }, essenziale: { name: 'Mini Sessione', basePrice: 140, description: 'Ideale per un ritratto professionale o un aggiornamento social veloce.', includedServices: ['sessione-30m', 'consegna-5-foto', 'post-produzione-base'] }, standard: { name: 'Standard', basePrice: 280, description: 'Una sessione completa con più cambi d\'abito e più scatti.', includedServices: ['sessione-1h', 'consegna-15-foto', 'post-produzione-standard'] }, premium: { name: 'Personal Branding', basePrice: 450, description: 'Un servizio studiato per professionisti e aziende.', includedServices: ['sessione-2h', 'consegna-30-foto', 'post-produzione-avanzata', 'consulenza-stile'] } }, extras: { 'sessione-30m': { id: 'sessione-30m', name: 'Sessione da 30 minuti', price: 0 },'sessione-1h': { id: 'sessione-1h', name: 'Sessione da 1 ora, 2 cambi d\'abito', price: 0 },'sessione-2h': { id: 'sessione-2h', name: 'Sessione da 2 ore, più location/cambi', price: 0 },'consegna-3-foto': { id: 'consegna-3-foto', name: 'Consegna 3 file digitali', price: 0 },'consegna-5-foto': { id: 'consegna-5-foto', name: 'Consegna 5 file digitali post-prodotti', price: 0 },'consegna-15-foto': { id: 'consegna-15-foto', name: 'Consegna 15 file digitali post-prodotti', price: 0 },'consegna-30-foto': { id: 'consegna-30-foto', name: 'Consegna 30 file digitali post-prodotti', price: 0 },'post-produzione-base': { id: 'post-produzione-base', name: 'Post-produzione base', price: 0 },'post-produzione-standard': { id: 'post-produzione-standard', name: 'Post-produzione con ritocco base pelle', price: 0 },'post-produzione-avanzata': { id: 'post-produzione-avanzata', name: 'Post-produzione avanzata', price: 0 },'consulenza-stile': { id: 'consulenza-stile', name: 'Consulenza su stile e outfit', price: 0 },'foto-extra': { id: 'foto-extra', name: 'File extra post-prodotto', price: 20, description: 'Ogni scatto aggiuntivo oltre a quelli del pacchetto.' },'mua': { id: 'mua', name: 'Make-up Artist professionista', price: 100, description: 'Per un look impeccabile che valorizza il soggetto.' },'stampe-portfolio': { id: 'stampe-portfolio', name: 'Set 5 stampe 20x30cm', price: 80, description: 'Stampe di alta qualità perfette per un portfolio.' } } },
+          'cerimonie': { name: 'Cerimonie', icon: 'fa-church', description: 'Battesimi, Comunioni, Cresime.', clientMultipliers: { privato: 1.0, pmi: 1.0, corporate: 1.0 }, packages: { portfolio: { name: 'Presenza Discreta', basePrice: 120, description: 'Copertura della sola funzione religiosa, 20 foto consegnate.', includedServices: ['copertura-cerimonia-breve', 'consegna-digitale-portfolio'] }, essenziale: { name: 'Solo Cerimonia', basePrice: 220, description: 'Copertura completa della funzione religiosa e foto di gruppo.', includedServices: ['copertura-cerimonia', 'consegna-digitale-base'] }, standard: { name: 'Cerimonia + Rinfresco', basePrice: 400, description: 'Oltre alla cerimonia, si copre la festa e il taglio della torta.', includedServices: ['copertura-cerimonia', 'copertura-rinfresco-2h', 'consegna-digitale-completa'] }, premium: { name: 'Ricordo Completo', basePrice: 600, description: 'Un racconto della giornata, con un prodotto stampato.', includedServices: ['copertura-preparativi', 'copertura-cerimonia', 'copertura-rinfresco-2h', 'consegna-digitale-completa', 'mini-album'] } }, extras: { 'copertura-cerimonia-breve': { id: 'copertura-cerimonia-breve', name: 'Copertura solo funzione', price: 0 },'consegna-digitale-portfolio': { id: 'consegna-digitale-portfolio', name: 'Consegna 20 foto elaborate', price: 0 },'copertura-cerimonia': { id: 'copertura-cerimonia', name: 'Copertura funzione religiosa', price: 0 },'copertura-rinfresco-2h': { id: 'copertura-rinfresco-2h', name: 'Copertura 2h al rinfresco', price: 0 },'copertura-preparativi': { id: 'copertura-preparativi', name: 'Scatti durante i preparativi a casa', price: 0 },'consegna-digitale-base': { id: 'consegna-digitale-base', name: 'Galleria online (min. 50 foto)', price: 0 },'consegna-digitale-completa': { id: 'consegna-digitale-completa', name: 'Galleria online (min. 120 foto)', price: 0 },'mini-album': { id: 'mini-album', name: 'Mini Album 20x15cm', price: 150, description: 'Un piccolo libro per rivivere la giornata.' },'stampe-parenti': { id: 'stampe-parenti', name: 'Set 10 stampe per parenti', price: 50, description: 'Ideale come regalo per nonni e zii.' },'ora-extra': { id: 'ora-extra', name: 'Ora extra al rinfresco', price: 100, description: 'Per coprire festeggiamenti prolungati.' },'video-reel-cerimonia': { id: 'video-reel-cerimonia', name: 'Video Ricordo della giornata (1 min)', price: 250, description: 'Un montaggio dinamico dei momenti più belli della cerimonia e festa.' } } },
+          'still-life': { name: 'Still Life & Prodotto', icon: 'fa-box-open', description: 'Fotografia tecnica di prodotti.', clientMultipliers: { privato: 1.0, pmi: 1.2, corporate: 1.8 }, packages: { portfolio: { name: 'Scatto di Prova', basePrice: 60, description: '1 prodotto, 3 scatti su fondo bianco. Perfetto per testare.', includedServices: ['1-prodotto-scontornato', 'consegna-3-foto-ecommerce'] }, essenziale: { name: 'E-commerce Base', basePrice: 180, description: 'Fino a 5 prodotti su fondo bianco, 3 scatti per prodotto.', includedServices: ['5-prodotti-scontornati', 'consegna-15-foto'] }, standard: { name: 'Lookbook / Catalogo', basePrice: 450, description: 'Fino a 10 prodotti, con set ambientato e styling base.', includedServices: ['10-prodotti-ambientati', 'consegna-40-foto', 'styling-base'] }, premium: { name: 'Pubblicitario / Creativo', basePrice: 800, description: 'Scatti complessi con styling avanzato e post-produzione high-end.', includedServices: ['scatti-creativi-illimitati', 'post-produzione-avanzata', 'styling-avanzato'] } }, extras: { '1-prodotto-scontornato': { id: '1-prodotto-scontornato', name: '1 prodotto, fondo bianco', price: 0 },'consegna-3-foto-ecommerce': { id: 'consegna-3-foto-ecommerce', name: 'Consegna 3 file ottimizzati', price: 0 },'5-prodotti-scontornati': { id: '5-prodotti-scontornati', name: '5 prodotti su fondo bianco/neutro', price: 0 },'10-prodotti-ambientati': { id: '10-prodotti-ambientati', name: '10 prodotti in set ambientato', price: 0 },'scatti-creativi-illimitati': { id: 'scatti-creativi-illimitati', name: 'Giornata di scatti creativi (fino a 8 ore)', price: 0 },'consegna-15-foto': { id: 'consegna-15-foto', name: 'Consegna 15 file ottimizzati web', price: 0 },'consegna-40-foto': { id: 'consegna-40-foto', name: 'Consegna 40 file alta risoluzione', price: 0 },'styling-base': { id: 'styling-base', name: 'Styling base del prodotto', price: 0 },'styling-avanzato': { id: 'styling-avanzato', name: 'Styling avanzato e ricerca props', price: 0 },'post-produzione-avanzata-still': { id: 'post-produzione-avanzata-still', name: 'Post-produzione high-end (focus stacking, compositing)', price: 0},'prodotto-extra': { id: 'prodotto-extra', name: 'Prodotto extra (packshot e-commerce)', price: 30, description: 'Per ogni prodotto aggiuntivo oltre il pacchetto.' },'foto-360': { id: 'foto-360', name: 'Animazione 360° del prodotto', price: 150, description: 'Richiede attrezzatura specifica (piatto rotante).' } } },
+          'sport': { name: 'Eventi Sportivi', icon: 'fa-futbol', description: 'Copertura di partite, gare e tornei.', clientMultipliers: { privato: 1.0, pmi: 1.3, corporate: 1.6 }, packages: { portfolio: { name: 'Focus Atleta', basePrice: 90, description: '1 ora di copertura su un singolo atleta, 15 foto.', includedServices: ['copertura-1h-atleta', 'consegna-15-foto-atleta'] }, essenziale: { name: 'Singola Partita', basePrice: 180, description: 'Copertura di un singolo evento/partita (circa 2 ore).', includedServices: ['copertura-partita', 'consegna-50-foto'] }, standard: { name: 'Copertura Squadra', basePrice: 350, description: 'Foto della partita con focus su una squadra, inclusi ritratti.', includedServices: ['copertura-partita', 'ritratti-squadra', 'consegna-100-foto'] }, premium: { name: 'Intero Torneo', basePrice: 650, description: 'Copertura di un intero evento/torneo (es. un weekend).', includedServices: ['copertura-torneo', 'consegna-all-foto'] } }, extras: { 'copertura-1h-atleta': { id: 'copertura-1h-atleta', name: '1 ora di copertura su atleta', price: 0 },'consegna-15-foto-atleta': { id: 'consegna-15-foto-atleta', name: 'Consegna 15 foto atleta', price: 0 },'copertura-partita': { id: 'copertura-partita', name: 'Copertura evento/partita (2h)', price: 0 },'ritratti-squadra': { id: 'ritratti-squadra', name: 'Ritratti posati pre/post gara', price: 0 },'copertura-torneo': { id: 'copertura-torneo', name: 'Copertura intero torneo (max 2 giorni)', price: 0 },'consegna-50-foto': { id: 'consegna-50-foto', name: 'Consegna 50 foto elaborate', price: 0 },'consegna-100-foto': { id: 'consegna-100-foto', name: 'Consegna 100+ foto elaborate', price: 0 },'consegna-all-foto': { id: 'consegna-all-foto', name: 'Consegna galleria completa del torneo', price: 0 },'video-highlights-sport': { id: 'video-highlights-sport', name: 'Video highlights delle migliori azioni (1 min)', price: 250, description: 'Un montaggio dinamico per i social della squadra.' } } },
+           'su-misura': { type: 'ai-priced', name: 'Lavori su Misura', icon: 'fa-ruler-combined', description: 'Per progetti unici. Prezzo calcolato con AI.'}
+        };
+
+        // --- SCRIPT PRINCIPALE ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // STATE
+            let state = { currentStep: 1, selectedService: null, selectedClientProfile: null, selectedPackage: null, aiGeneratedService: null, currentVademecum: null, currentQuote: { items: [], basePrice: 0, total: 0, costs: { travel: 0, rental: 0, other: 0, total: 0 } }, customizationData: { clientName: '', quoteTitle: '' } };
+            const STEPS_CONFIG = ["Servizio", "Cliente", "Pacchetto", "Personalizza"];
+
+            // --- FUNZIONE API GEMINI (RICOSTRUITA) ---
+            const callGeminiAPI = async (apiPrompt, expectJson = false) => {
+                // 1. Controllo proattivo della chiave API
+                if (!CONFIG.apiKey) {
+                    const key = window.prompt("Per usare l'AI, inserisci la tua chiave API di Google Gemini.\n\nPuoi salvarla nel menu 'Configura' per non doverla inserire di nuovo.");
+                    if (key) {
+                        CONFIG.apiKey = key;
+                    } else {
+                        window.alert("Operazione annullata. È necessaria una chiave API.");
+                        return expectJson ? { error: "Chiave API non fornita." } : "Errore: Chiave API non fornita.";
+                    }
+                }
+
+            // --- FUNZIONE API GEMINI (RICOSTRUITA E SICURA) ---
+            const callGeminiAPI = async (apiPrompt, expectJson = false) => {
+                // 1. L'URL ora punta al nostro "assistente fidato" (la funzione Netlify)
+                const apiUrl = `/.netlify/functions/call-gemini`;
+                
+                // 2. Feedback visivo per l'utente
+                const geminiContent = document.getElementById('gemini-content');
+                if (geminiContent) {
+                    geminiContent.innerHTML = '<div class="flex flex-col justify-center items-center h-full"><span class="loader"></span><p class="mt-4 text-secondary">L\'AI sta elaborando...</p></div>';
+                }
+
+                // 3. Chiamata API sicura con gestione errori
+                try {
+                    const response = await fetch(apiUrl, { 
+                        method: 'POST', 
+                        headers: { 'Content-Type': 'application/json' }, 
+                        // Inviamo il prompt e il tipo di risposta che ci aspettiamo
+                        body: JSON.stringify({ 
+                            prompt: apiPrompt,
+                            expectJson: expectJson 
+                        }) 
+                    });
+
+                    if (!response.ok) {
+                        const errorBody = await response.json();
+                        const errorMsg = errorBody.error || JSON.stringify(errorBody);
+                        throw new Error(`Errore dal server (${response.status}): ${errorMsg}`);
+                    }
+
+                    // La nostra funzione ci ritorna direttamente il testo o il JSON
+                    const result = await response.json();
+                    
+                    if (expectJson) {
+                        return result; // È già un oggetto JSON
+                    }
+                    return result.text; // È un oggetto con una proprietà "text"
+
+                } catch (error) {
+                    console.error("Errore chiamata API:", error);
+                    const errorMessage = `Si è verificato un errore durante la chiamata all'AI.\n\nDettagli: ${error.message}`;
+                    
+                    if(geminiContent) geminiContent.innerHTML = `<div class="p-4 text-red-300 whitespace-pre-wrap">${errorMessage}</div>`;
+                    return expectJson ? { error: errorMessage } : errorMessage;
+                }
+            };
+            
+            // --- FUNZIONI CORE ---
+            const goToStep = (step) => { 
+                if (step > state.currentStep && !isStepCompletable(state.currentStep)) return; 
+                if (step < 3) state.aiGeneratedService = null; 
+                state.currentStep = step; 
+                document.querySelectorAll('.step-view').forEach(v => v.classList.remove('active')); 
+                const nextView = document.getElementById(`step-${step}`); 
+                if(nextView) nextView.classList.add('active'); 
+                renderStepper(); 
+                window.scrollTo(0, 0); 
+            };
+            const isStepCompletable = (step) => { if (step === 1) return !!state.selectedService; if (step === 2) return !!state.selectedClientProfile; if (step === 3) return !!state.selectedPackage; return true; };
+            
+            // --- FUNZIONI DI RENDER ---
+            const renderStepper = () => { const container = document.getElementById('stepper-container'); container.innerHTML = `<div class="flex items-center justify-between sm:justify-center">${STEPS_CONFIG.map((label, index) => { const stepNum = index + 1; const isActive = state.currentStep === stepNum; const isDone = state.currentStep > stepNum; return ` <div class="flex items-center"> <div class="flex flex-col items-center ${isDone ? 'cursor-pointer' : 'cursor-default'}" ${isDone ? `data-step="${stepNum}"` : ''}> <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg ${isDone ? 'bg-accent text-bg-primary' : (isActive ? 'border-2 border-accent text-accent' : 'bg-secondary border-2 border-gray-600')}"> ${isDone ? '<i class="fas fa-check"></i>' : stepNum} </div> <p class="text-sm mt-2 hidden sm:block ${isActive || isDone ? 'text-primary' : 'text-secondary'}">${label}</p> </div> ${index < STEPS_CONFIG.length - 1 ? `<div class="w-4 sm:w-16 h-1 mx-2 ${state.currentStep > stepNum ? 'bg-accent' : 'bg-gray-700'}"></div>` : ''} </div>`; }).join('')}</div>`; };
+            const renderServices = () => { const container = document.getElementById('service-selection-container'); container.innerHTML = Object.keys(DATABASE).map(key => { const service = DATABASE[key]; return `<div class="card interactive p-6 rounded-lg cursor-pointer flex flex-col" data-key="${key}"><div class="flex-grow"><i class="fas ${service.icon} text-4xl text-accent mb-4"></i><h3 class="text-2xl font-display mb-2">${service.name}</h3><p class="text-secondary">${service.description}</p></div></div>`; }).join(''); };
+            const renderClientProfiles = () => { const container = document.getElementById('client-profile-container'); const profiles = { privato: { name: "Cliente Privato (B2C)", desc: "Persona singola, famiglia, coppia.", icon: "fa-user" }, pmi: { name: "Piccola/Media Impresa", desc: "Aziende locali, startup, professionisti.", icon: "fa-store" }, corporate: { name: "Corporate / Grande Azienda", desc: "Grandi marchi, multinazionali.", icon: "fa-building" } }; container.innerHTML = Object.keys(profiles).map(key => ` <div class="card interactive p-6 rounded-lg cursor-pointer" data-key="${key}"><i class="fas ${profiles[key].icon} text-4xl text-accent mb-4"></i><h3 class="text-xl font-display mb-2">${profiles[key].name}</h3><p class="text-secondary">${profiles[key].desc}</p></div>`).join(''); };
+            const renderStep3 = () => {
+                const container = document.getElementById('step-3');
+                const service = DATABASE[state.selectedService];
+                if (service.type === 'ai-priced') {
+                    if (state.aiGeneratedService) {
+                         renderPackages(container, state.aiGeneratedService);
+                    } else {
+                        renderAiPricingForm(container);
+                    }
+                } else {
+                    renderPackages(container, service);
+                }
+            };
+            const renderPackages = (container, serviceData) => {
+                const service = serviceData;
+                const multiplier = service.clientMultipliers ? service.clientMultipliers[state.selectedClientProfile] : 1.0;
+                container.innerHTML = `
+                    <div class="flex items-center gap-4 mb-2">
+                         <button class="btn btn-secondary !p-2 !px-4 back-btn"><i class="fas fa-arrow-left"></i></button>
+                         <h2 class="text-2xl sm:text-3xl font-display">Scegli un punto di partenza</h2>
+                    </div>
+                    <div class="flex flex-col md:flex-row justify-between md:items-end mb-8 gap-4 md:ml-16">
+                        <p class="text-base sm:text-lg text-secondary">${service.type === 'ai-priced' ? 'L\'AI ha generato questi pacchetti per te.' : 'Questi pacchetti sono pre-configurati.'}</p>
+                        ${service.type !== 'ai-priced' ? '' : `<button id="recalculate-ai-btn" class="btn btn-secondary w-full md:w-auto mt-4 md:mt-0"><i class="fas fa-redo mr-2"></i>Affina Descrizione</button>`}
+                    </div>
+                    <div id="package-selection-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        ${Object.keys(service.packages).map(key => {
+                            const pkg = service.packages[key];
+                            const finalPrice = pkg.basePrice * multiplier;
+                            let borderColor = key === 'standard' ? 'border-2 border-accent' : '';
+                            if(key === 'portfolio') borderColor = 'border-2 border-dashed border-gray-500';
+
+                            return `<div class="card flex flex-col p-6 rounded-lg ${borderColor}">
+                                <div class="flex-grow flex flex-col">
+                                    <h3 class="text-xl sm:text-2xl font-display ${key === 'portfolio' ? 'text-gray-400' : 'text-accent'}">${pkg.name}</h3>
+                                    <p class="text-4xl sm:text-5xl font-display my-4">€${finalPrice.toFixed(0)}</p>
+                                    <p class="text-secondary mb-6 flex-grow min-h-[4rem] sm:min-h-[6rem]">${pkg.description}</p>
+                                    <ul class="space-y-3 text-left">
+                                        ${(pkg.includedServices || []).map(itemText => `<li><i class="fas fa-check-circle text-green-500 mr-3"></i>${itemText}</li>`).join('')}
+                                    </ul>
+                                </div>
+                                <button class="btn ${key === 'portfolio' ? 'btn-secondary' : 'btn-primary'} w-full mt-8 package-select-btn" data-key="${key}">Seleziona</button>
+                            </div>`;
+                        }).join('')}
+                    </div>`;
+            };
+            const renderAiPricingForm = (container, description = '') => {
+                container.innerHTML = `
+                    <div class="flex items-center gap-4 mb-2">
+                         <button class="btn btn-secondary !p-2 !px-4 back-btn"><i class="fas fa-arrow-left"></i></button>
+                         <h2 class="text-2xl sm:text-3xl font-display">Descrivi il Lavoro su Misura</h2>
+                    </div>
+                    <div id="ai-form-container" class="max-w-2xl mx-auto">
+                        <p class="text-base sm:text-lg text-secondary mb-6">Fornisci una descrizione dettagliata del lavoro. Più dettagli fornisci (soggetto, location, numero di scatti, tipo di post-produzione), più accurata sarà la stima dell'AI.</p>
+                        <textarea id="ai-job-description" class="input-field w-full" placeholder="Es: Fotografare 15 affreschi in una chiesa poco illuminata per un catalogo d'arte. Richiesta massima fedeltà cromatica e correzione prospettica...">${description}</textarea>
+                        <button id="calculate-ai-price-btn" class="btn btn-primary w-full mt-4 text-lg"><i class="fas fa-wand-magic-sparkles mr-2"></i>Genera Pacchetti con AI</button>
+                        <div id="ai-price-result" class="mt-6"></div>
+                    </div>`;
+            };
+            const renderQuoteCustomization = () => {
+                const mainContainer = document.getElementById('customization-main-col');
+                const service = (state.selectedService === 'su-misura' && state.aiGeneratedService) ? state.aiGeneratedService : DATABASE[state.selectedService];
+                const includedItems = state.currentQuote.items.filter(item => item.type === 'included');
+                const extraItems = state.currentQuote.items.filter(item => item.type === 'extra');
+                const availableExtras = service.extras ? Object.values(service.extras).filter(extra => extra.price > 0 && !state.currentQuote.items.some(item => item.id === extra.id)) : [];
+                mainContainer.innerHTML = `
+                    <div class="bg-secondary p-6 rounded-lg">
+                        <h3 class="text-xl font-display mb-4">Dati Cliente e Titolo</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <input type="text" id="client-name" placeholder="Nome Cliente" class="input-field" value="${state.customizationData.clientName}">
+                            <input type="text" id="quote-title" placeholder="Titolo Preventivo" class="input-field" value="${state.customizationData.quoteTitle || DATABASE[state.selectedService].name + ' per...'}">
+                        </div>
+                    </div>
+                    <div class="bg-secondary p-6 rounded-lg">
+                        <h3 class="text-xl font-display mb-4">✨ Assistente AI Unificato</h3>
+                        <p class="text-secondary mb-4">Usa l'intelligenza artificiale per generare idee creative, testi per il cliente e un Vademecum tecnico personalizzato.</p>
+                        <button id="open-ai-assistant-btn" class="btn btn-secondary w-full"><i class="fas fa-wand-magic-sparkles mr-2"></i>Apri Assistente AI</button>
+                    </div>
+                    <div class="bg-secondary p-6 rounded-lg">
+                        <h4 class="text-xl font-display mb-4">Servizi Inclusi</h4>
+                        <div class="space-y-2"> ${includedItems.map(item => `<div class="bg-gray-900 p-3 rounded-md"><span><i class="fas fa-check text-green-500 mr-2"></i>${item.name}</span></div>`).join('')} </div>
+                        ${extraItems.length > 0 ? ` <h4 class="text-xl font-display my-4 pt-4 border-t border-gray-700">Extra Aggiunti</h4> ${extraItems.map(item => ` <div class="bg-gray-900 p-3 rounded-md flex justify-between items-center"> <span><i class="fas fa-plus text-accent mr-2"></i>${item.name}</span> <button class="text-red-500 hover:text-red-400 remove-extra-btn" data-key="${item.id}"><i class="fas fa-trash"></i></button> </div>`).join('')}` : ''}
+                    </div>
+                    ${(availableExtras && availableExtras.length > 0) ? ` <div class="bg-secondary p-6 rounded-lg"> <h4 class="text-xl font-display mb-4">Aggiungi Servizi Extra</h4> <div class="space-y-2"> ${availableExtras.map(extra => ` <div class="bg-gray-900 p-3 rounded-md flex justify-between items-center"> <div><p>${extra.name}</p>${extra.description ? `<p class="text-sm text-secondary">${extra.description}</p>` : ''}</div> <button class="btn btn-secondary text-sm !p-2 !px-3 add-extra-btn" data-key="${Object.keys(service.extras).find(k=>service.extras[k].name === extra.name)}">+ €${extra.price.toFixed(0)}</button> </div>`).join('')} </div> </div>` : ''}
+                    <div class="bg-secondary p-6 rounded-lg">
+                        <h3 class="text-xl font-display mb-4">Calcolo Costi Vivi</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div> <label for="cost-travel-km" class="block text-sm font-medium text-secondary mb-1">Trasferta (km totali A/R)</label> <input type="number" id="cost-travel-km" placeholder="Es. 100" class="input-field w-full cost-input"> </div>
+                            <div> <label for="cost-travel-eur" class="block text-sm font-medium text-secondary mb-1">Costo Trasferta (€)</label> <input type="number" id="cost-travel-eur" class="input-field w-full bg-gray-900" readonly> </div>
+                            <div> <label for="cost-rental" class="block text-sm font-medium text-secondary mb-1">Noleggio Attrezzatura (€)</label> <input type="number" id="cost-rental" placeholder="Es. 50" class="input-field w-full cost-input"> </div>
+                            <div> <label for="cost-other" class="block text-sm font-medium text-secondary mb-1">Altri Costi (€)</label> <input type="number" id="cost-other" placeholder="Es. 25" class="input-field w-full cost-input"> </div>
+                        </div>
+                    </div>`;
+                renderSummary();
+            };
+            const renderSummary = () => { const container = document.getElementById('summary-container'); const extraTotal = state.currentQuote.items.filter(item => item.type === 'extra').reduce((acc, item) => acc + (item.price * (item.quantity || 1)), 0); state.currentQuote.costs.total = (state.currentQuote.costs.travel || 0) + (state.currentQuote.costs.rental || 0) + (state.currentQuote.costs.other || 0); state.currentQuote.total = state.currentQuote.basePrice + extraTotal + state.currentQuote.costs.total; container.innerHTML = ` <div class="flex justify-between text-lg"><span class="text-secondary">Costo Servizio</span><span>€ ${(state.currentQuote.basePrice + extraTotal).toFixed(2)}</span></div> ${state.currentQuote.costs.total > 0 ? `<div class="flex justify-between text-lg"><span class="text-secondary">Costi Vivi</span><span>€ ${state.currentQuote.costs.total.toFixed(2)}</span></div>` : ''} <div class="border-t border-gray-700 my-4"></div> <div class="flex justify-between items-center text-2xl sm:text-3xl font-display"><span>Totale</span><span class="text-accent">€ ${state.currentQuote.total.toFixed(2)}</span></div>`; };
+            const renderQuoteModal = () => {
+                const container = document.getElementById('quote-modal');
+                const dataSource = state.aiGeneratedService || DATABASE[state.selectedService];
+                const pkg = dataSource.packages[state.selectedPackage];
+                const clientName = state.customizationData.clientName || 'Cliente';
+                const quoteTitle = state.customizationData.quoteTitle || 'Proposta Commerciale';
+                const includedItems = state.currentQuote.items.filter(i => i.type === 'included');
+                const extraItems = state.currentQuote.items.filter(i => i.type === 'extra');
+                
+                container.innerHTML = `
+                <div id="quote-modal-content" class="bg-secondary w-full max-w-4xl rounded-lg shadow-xl text-primary">
+                    <div class="flex justify-between items-start mb-6 border-b border-gray-600 pb-4 no-print">
+                        <div><h2 class="text-2xl sm:text-3xl font-display">Anteprima Preventivo</h2><p class="text-secondary">Questa è una preview fedele del documento finale.</p></div>
+                        <button class="text-2xl text-gray-500 hover:text-white close-modal-btn no-print">&times;</button>
+                    </div>
+                    
+                    <div id="printable-area" class="p-2">
+                        <header class="grid grid-cols-2 gap-4 mb-12 pb-4 border-b-2 border-accent print-border-accent">
+                            <div>
+                                <h1 class="text-4xl font-display text-accent print-text-black" contenteditable="true">${CONFIG.photographerName}</h1>
+                                <p class="text-secondary print-text-black" contenteditable="true">Fotografo Professionista</p>
+                            </div>
+                            <div class="text-right text-sm">
+                                <p contenteditable="true"><b>P.IVA:</b> ${CONFIG.pIva}</p>
+                                <p contenteditable="true">${CONFIG.homeAddress}</p>
+                                <p contenteditable="true">${CONFIG.phoneNumber}</p>
+                                <p contenteditable="true">${CONFIG.instagramHandle}</p>
+                            </div>
+                        </header>
+
+                        <div class="grid grid-cols-2 gap-4 mb-8">
+                            <div>
+                                <h3 class="text-secondary print-text-black uppercase tracking-wider text-sm">Preventivo Per</h3>
+                                <p class="text-xl font-bold" contenteditable="true">${clientName}</p>
+                            </div>
+                            <div class="text-right">
+                                 <h2 class="text-2xl sm:text-3xl font-display print-text-black" contenteditable="true">${quoteTitle}</h2>
+                                 <p class="text-secondary print-text-black" contenteditable="true"><b>Preventivo N:</b> 001/2025</p>
+                                 <p class="text-secondary print-text-black" contenteditable="true"><b>Data:</b> ${new Date().toLocaleDateString('it-IT')}</p>
+                            </div>
+                        </div>
+
+                        <table class="w-full mb-8 text-left">
+                            <thead>
+                                <tr class="bg-accent text-bg-primary print-bg-accent print-text-white">
+                                    <th class="p-3 rounded-tl-lg font-normal">Descrizione</th>
+                                    <th class="p-3 text-right rounded-tr-lg font-normal">Prezzo</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-secondary print-bg-gray">
+                                <tr class="border-b border-gray-700">
+                                    <td class="p-3">
+                                        <p class="font-bold" contenteditable="true">Pacchetto: ${pkg.name}</p>
+                                        <ul class="text-xs text-secondary list-disc list-inside ml-2 print-text-black">
+                                            ${includedItems.map((i) => `<li contenteditable="true">${i.name}</li>`).join('')}
+                                        </ul>
+                                    </td>
+                                    <td class="p-3 text-right align-top" contenteditable="true" data-price-type="base">€ ${state.currentQuote.basePrice.toFixed(2)}</td>
+                                </tr>
+                                ${extraItems.map((i) => `
+                                <tr class="border-b border-gray-700">
+                                    <td class="p-3" contenteditable="true">${i.name}</td>
+                                    <td class="p-3 text-right" contenteditable="true" data-price-type="extra">€ ${i.price.toFixed(2)}</td>
+                                </tr>`).join('')}
+                                ${state.currentQuote.costs.travel > 0 ? `<tr class="border-b border-gray-700"><td class="p-3" contenteditable="true">Trasferta</td><td class="p-3 text-right" contenteditable="true" data-price-type="cost-travel">€ ${state.currentQuote.costs.travel.toFixed(2)}</td></tr>` : ''}
+                                ${state.currentQuote.costs.rental > 0 ? `<tr class="border-b border-gray-700"><td class="p-3" contenteditable="true">Noleggio Attrezzatura</td><td class="p-3 text-right" contenteditable="true" data-price-type="cost-rental">€ ${state.currentQuote.costs.rental.toFixed(2)}</td></tr>` : ''}
+                                ${state.currentQuote.costs.other > 0 ? `<tr class="border-b border-gray-700"><td class="p-3" contenteditable="true">Altri Costi</td><td class="p-3 text-right" contenteditable="true" data-price-type="cost-other">€ ${state.currentQuote.costs.other.toFixed(2)}</td></tr>` : ''}
+                            </tbody>
+                        </table>
+
+                        <div class="flex justify-end mt-4">
+                            <div class="w-full sm:w-2/5">
+                                <div class="bg-gray-900 print-bg-gray p-4 rounded-lg">
+                                    <div class="flex justify-between items-center text-2xl font-display">
+                                        <span class="print-text-black">Totale Finale</span>
+                                        <span class="text-accent font-bold" id="quote-final-total">€ ${state.currentQuote.total.toFixed(2)}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-12 grid grid-cols-1 md:grid-cols-2 gap-8 text-sm">
+                            <div>
+                                <h4 class="font-bold text-accent mb-2">Modalità di Pagamento</h4>
+                                <p class="text-secondary print-text-black" contenteditable="true">Acconto 50% alla conferma. Saldo 50% alla consegna. Bonifico Bancario su IBAN: IT00 A123 4567 8901 2345 6789 012</p>
+                                <h4 class="font-bold text-accent mt-4 mb-2">Termini e Condizioni</h4>
+                                <p class="text-secondary print-text-black text-xs" contenteditable="true">Questa offerta è valida per 30 giorni. La consegna avverrà entro 15 giorni lavorativi dal saldo. I diritti di utilizzo delle immagini sono limitati all'uso personale e social del cliente. Per usi commerciali, contattare il fotografo.</p>
+                            </div>
+                            <div class="self-end">
+                                <h4 class="font-bold text-accent mb-2">Firma per Accettazione</h4>
+                                <div class="border-t-2 border-dashed border-gray-600 pt-8 mt-4">
+                                    <p class="text-secondary print-text-black">Data e Firma</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-16 pt-4 border-t border-gray-700 text-center text-xs text-secondary print-text-black">
+                            <p contenteditable="true">Grazie per aver considerato i miei servizi!</p>
+                            <p contenteditable="true">${CONFIG.photographerName} | ${CONFIG.homeAddress}</p>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-4 mt-8 no-print">
+                        <button onclick="window.print()" class="btn btn-secondary w-full"><i class="fas fa-print mr-2"></i>Stampa / PDF</button>
+                        <button class="btn btn-primary w-full close-modal-btn">Chiudi</button>
+                    </div>
+                </div>`;
+                container.classList.remove('hidden');
+            };
+            const renderConfigModal = () => {
+                const container = document.getElementById('config-modal');
+                container.innerHTML = `
+                <div class="bg-secondary w-full max-w-2xl rounded-lg shadow-xl p-6 sm:p-8">
+                    <div class="flex justify-between items-start mb-6">
+                        <h2 class="text-2xl sm:text-3xl font-display">Configurazione</h2>
+                        <button class="text-2xl text-gray-500 hover:text-white close-modal-btn no-print">&times;</button>
+                    </div>
+                    <div class="space-y-4">
+                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                             <div>
+                                <label for="config-name" class="block text-sm font-medium text-secondary mb-1">Nome Fotografo</label>
+                                <input type="text" id="config-name" class="input-field w-full" value="${CONFIG.photographerName}">
+                            </div>
+                            <div>
+                                <label for="config-piva" class="block text-sm font-medium text-secondary mb-1">Partita IVA</label>
+                                <input type="text" id="config-piva" class="input-field w-full" value="${CONFIG.pIva || ''}">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="config-address" class="block text-sm font-medium text-secondary mb-1">Indirizzo</label>
+                            <input type="text" id="config-address" class="input-field w-full" value="${CONFIG.homeAddress}">
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                             <div>
+                                <label for="config-phone" class="block text-sm font-medium text-secondary mb-1">Cellulare</label>
+                                <input type="text" id="config-phone" class="input-field w-full" value="${CONFIG.phoneNumber || ''}">
+                            </div>
+                            <div>
+                                <label for="config-instagram" class="block text-sm font-medium text-secondary mb-1">Instagram</label>
+                                <input type="text" id="config-instagram" class="input-field w-full" value="${CONFIG.instagramHandle || ''}">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="config-cost-km" class="block text-sm font-medium text-secondary mb-1">Costo al Km (€)</label>
+                            <input type="number" step="0.01" id="config-cost-km" class="input-field w-full" value="${CONFIG.costPerKm}">
+                        </div>
+                        <div>
+                            <label for="config-api-key" class="block text-sm font-medium text-secondary mb-1">Chiave API Gemini (Google AI)</label>
+                            <input type="password" id="config-api-key" placeholder="Incolla qui la tua chiave API" class="input-field w-full" value="${CONFIG.apiKey || ''}">
+                            <p class="text-xs text-secondary mt-1">La chiave viene salvata solo nel tuo browser. Ottienine una gratis da <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-accent hover:underline">Google AI Studio</a>.</p>
+                        </div>
+                        <div>
+                            <label for="config-equipment" class="block text-sm font-medium text-secondary mb-1">La mia Attrezzatura</label>
+                            <textarea id="config-equipment" class="input-field w-full !h-48">${CONFIG.equipment}</textarea>
+                        </div>
+                    </div>
+                    <div class="flex gap-4 mt-8">
+                        <button id="save-config-btn" class="btn btn-primary w-full">Salva e Chiudi</button>
+                        <button class="btn btn-secondary w-full close-modal-btn">Annulla</button>
+                    </div>
+                </div>`;
+                container.classList.remove('hidden');
+            };
+            const renderAiAssistantModal = () => {
+                const container = document.getElementById('gemini-modal');
+                const apiKeyMissing = !CONFIG.apiKey;
+                container.innerHTML = `
+                <div class="bg-secondary w-full max-w-3xl rounded-lg shadow-xl p-6 sm:p-8">
+                     <div class="flex justify-between items-start mb-6">
+                        <h2 class="text-2xl sm:text-3xl font-display">✨ Assistente AI Unificato</h2>
+                        <button class="text-2xl text-gray-500 hover:text-white close-modal-btn no-print">&times;</button>
+                    </div>
+                    ${apiKeyMissing ? `<div class="p-4 mb-4 text-sm text-yellow-300 bg-yellow-900/50 rounded-lg" role="alert">
+                        <i class="fas fa-exclamation-triangle mr-2"></i>
+                        Chiave API non impostata. <span class="font-bold underline cursor-pointer" id="set-api-key-link">Clicca qui per inserirla</span> o vai nel menu 'Configura'.
+                    </div>` : ''}
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <h3 class="font-display text-lg text-accent mb-2">Idee Creative</h3>
+                            <input type="text" id="ai-assistant-keywords" placeholder="Es: Avvocato, serio, moderno..." class="input-field w-full mb-2">
+                            <button id="ai-assistant-creative-btn" class="btn btn-secondary w-full" ${apiKeyMissing ? 'disabled' : ''}>Genera Idee</button>
+                        </div>
+                        <div>
+                            <h3 class="font-display text-lg text-accent mb-2">Messaggio per Cliente</h3>
+                             <p class="text-sm text-secondary mb-2 h-10">Genera un messaggio basato sul preventivo attuale.</p>
+                             <button id="ai-assistant-email-btn" class="btn btn-secondary w-full" ${apiKeyMissing ? 'disabled' : ''}>Genera Messaggio</button>
+                        </div>
+                        <div class="md:col-span-2">
+                             <h3 class="font-display text-lg text-accent mb-2">Vademecum Tecnico</h3>
+                             <p class="text-sm text-secondary mb-2 h-10">Crea una guida personalizzata per questo shooting.</p>
+                             <button id="ai-assistant-vademecum-btn" class="btn btn-secondary w-full" ${apiKeyMissing ? 'disabled' : ''}>Genera Vademecum</button>
+                        </div>
+                    </div>
+                    <div id="gemini-content-wrapper" class="mt-6">
+                        <div id="gemini-content" class="h-96 overflow-y-auto p-4 bg-gray-900 rounded-md">Seleziona un'opzione per iniziare.</div>
+                        <button id="copy-gemini-content-btn" class="btn btn-primary mt-4 w-full no-print hidden"><i class="fas fa-copy mr-2"></i>Copia Testo</button>
+                    </div>
+                </div>`;
+                container.classList.remove('hidden');
+            };
+            
+            // --- FUNZIONI HANDLER ---
+            const handleServiceSelect = (key) => { state.selectedService = key; goToStep(2); renderClientProfiles(); };
+            const handleClientProfileSelect = (key) => { state.selectedClientProfile = key; goToStep(3); renderStep3(); };
+            const handlePackageSelect = (key) => { 
+                state.selectedPackage = key; 
+                const service = (state.selectedService === 'su-misura' && state.aiGeneratedService) ? state.aiGeneratedService : DATABASE[state.selectedService];
+                const pkg = service.packages[key]; 
+                const multiplier = service.clientMultipliers ? service.clientMultipliers[state.selectedClientProfile] : 1.0; 
+                state.currentQuote.basePrice = pkg.basePrice * multiplier; 
+                if(state.selectedService === 'su-misura' && state.aiGeneratedService){
+                     state.currentQuote.items = pkg.includedServices.map(serviceName => ({ id: serviceName.toLowerCase().replace(/\s/g, '-'), name: serviceName, price: 0, type: 'included' }));
+                } else {
+                     state.currentQuote.items = pkg.includedServices.map(id => ({ ...service.extras[id], quantity: 1, type: 'included' }));
+                }
+                goToStep(4); 
+                renderQuoteCustomization(); 
+            };
+            const handleAddExtra = (key) => { 
+                const service = (state.selectedService === 'su-misura' && state.aiGeneratedService) ? state.aiGeneratedService : DATABASE[state.selectedService];
+                const extra = service.extras[key]; 
+                if (!state.currentQuote.items.some(i => i.id === key)) { 
+                    state.currentQuote.items.push({ ...extra, id: key, quantity: 1, type: 'extra' }); 
+                    saveCustomizationData();
+                    renderQuoteCustomization(); 
+                } 
+            };
+            const handleRemoveExtra = (key) => { state.currentQuote.items = state.currentQuote.items.filter(item => item.id !== key); saveCustomizationData(); renderQuoteCustomization(); };
+            const handleCostUpdate = () => { const km = parseFloat(document.getElementById('cost-travel-km').value) || 0; const costPerKm = CONFIG.costPerKm; state.currentQuote.costs.travel = km * costPerKm; document.getElementById('cost-travel-eur').value = state.currentQuote.costs.travel.toFixed(2); state.currentQuote.costs.rental = parseFloat(document.getElementById('cost-rental').value) || 0; state.currentQuote.costs.other = parseFloat(document.getElementById('cost-other').value) || 0; renderSummary(); };
+            const handleGenerateEmail = async () => { const clientName = state.customizationData.clientName || 'Cliente'; const quoteTitle = state.customizationData.quoteTitle; const total = state.currentQuote.total.toFixed(2); const prompt = `Sei un fotografo professionista italiano, amichevole e chiaro. Il tuo nome è ${CONFIG.photographerName}. Scrivi un breve messaggio (per email o WhatsApp) da inviare a ${clientName}. Il messaggio deve presentare il preventivo per il servizio di "${quoteTitle}", per un totale di ${total}€. Invita il cliente a farti sapere se ha domande o se desidera personalizzare la proposta. Concludi in modo professionale ma cordiale. Formatta il testo in paragrafi per una facile lettura. Non includere un oggetto.`; const result = await callGeminiAPI(prompt); document.getElementById('gemini-content').innerHTML = `<div class="prose prose-invert text-left whitespace-pre-wrap">${result}</div>`; document.getElementById('copy-gemini-content-btn').classList.remove('hidden'); };
+            const handleGenerateCreativeBrief = async () => { const keywords = document.getElementById('ai-assistant-keywords')?.value || 'Nessuna descrizione fornita'; const serviceName = DATABASE[state.selectedService].name; const extraItems = state.currentQuote.items.filter(i => i.type === 'extra').map(i => i.name).join(', ') || 'Nessuno'; const prompt = `Agisci come un direttore creativo e fotografo esperto. Genera un breve creative brief per un servizio di "${serviceName}". Il cliente è descritto come: "${keywords}". I servizi extra richiesti sono: ${extraItems}. Fornisci idee concise e pratiche, tenendo conto che l'attrezzatura a disposizione è la seguente:\n${CONFIG.equipment}\n\nFornisci idee per: 1. **Mood & Stile:** 2. **Location Suggerite:** 3. **Suggerimenti di Posa/Interazione:** Usa un elenco puntato per ogni categoria.`; const result = await callGeminiAPI(prompt); document.getElementById('gemini-content').innerHTML = `<div class="prose prose-invert text-left whitespace-pre-wrap">${result}</div>`; document.getElementById('copy-gemini-content-btn').classList.remove('hidden'); };
+            const handleGenerateVademecum = async () => { const serviceName = DATABASE[state.selectedService].name; const dataSource = state.aiGeneratedService || DATABASE[state.selectedService]; const pkg = dataSource.packages[state.selectedPackage]; const extraItems = state.currentQuote.items.filter(i => i.type === 'extra').map(i => i.name).join(', ') || 'Nessuno'; const prompt = `Sei un fotografo esperto e mentore. Crea un Vademecum tecnico dettagliato per un servizio fotografico. **Tua Attrezzatura:** \n${CONFIG.equipment} **Tipo di Servizio:** ${serviceName} **Pacchetto Scelto:** ${pkg.name} (${pkg.description}) **Servizi Extra Aggiunti:** ${extraItems} **Profilo Cliente:** ${state.selectedClientProfile} Basandoti su questi dati, fornisci consigli specifici e pratici su: 1.  **Attrezzatura Essenziale:** Dalla tua lista, quale attrezzatura è fondamentale per questo specifico lavoro? 2.  **Consigli Sul Campo:** Quale approccio tecnico e relazionale deve adottare il fotografo? 3.  **Workflow di Post-Produzione:** Quali sono i passaggi chiave per elaborare le immagini di questo servizio? Sii specifico e fai riferimento all'attrezzatura quando possibile. Formatta il testo con titoli in grassetto e elenchi puntati.`; const result = await callGeminiAPI(prompt); state.currentVademecum = result; document.getElementById('gemini-content').innerHTML = `<div class="prose prose-invert text-left whitespace-pre-wrap">${result}</div>`; document.getElementById('copy-gemini-content-btn').classList.remove('hidden');};
+            const handleCalculateAiPrice = async () => {
+                const description = document.getElementById('ai-job-description').value;
+                if (!description || description.length < 20) { window.alert("Per favore, fornisci una descrizione più dettagliata del lavoro (almeno 20 caratteri)."); return; }
+                const resultContainer = document.getElementById('ai-form-container');
+                resultContainer.innerHTML = '<div class="flex flex-col justify-center items-center p-4 h-64"><span class="loader"></span><p class="mt-4 text-secondary">L\'AI sta generando i pacchetti...</p></div>';
+                const pricingContext = JSON.stringify( Object.keys(DATABASE).reduce((acc, key) => { if (key !== 'su-misura') acc[key] = { packages: DATABASE[key].packages }; return acc; }, {}) );
+                const prompt = `Sei un consulente esperto per fotografi professionisti in Italia. Il fotografo che assisti si chiama ${CONFIG.photographerName}. La sua attrezzatura è:\n${CONFIG.equipment}\nAnalizza la seguente richiesta di lavoro e, basandoti sulla struttura prezzi fornita come contesto, crea una proposta commerciale completa. **Struttura Prezzi di Riferimento (in JSON):** ${pricingContext} **Descrizione del Lavoro:** "${description}" **Output Richiesto (solo JSON):** Fornisci la tua risposta ESCLUSIVAMENTE in formato JSON. ATTENZIONE: La tua risposta deve iniziare con '{' e finire con '}'. Non includere \`\`\`json, commenti o qualsiasi altro testo al di fuori dell'oggetto JSON. La struttura deve essere: { "packages": { "portfolio": { "name": "Portfolio Builder", "basePrice": <numero>, "description": "<testo>", "includedServices": ["<servizio 1>", "..."] }, "essenziale": { "name": "Essenziale", "basePrice": <numero>, "description": "<testo>", "includedServices": ["<servizio 1>", "..."] }, "standard": { "name": "Standard", "basePrice": <numero>, "description": "<testo>", "includedServices": ["<servizio 1>", "..."] }, "premium": { "name": "Premium", "basePrice": <numero>, "description": "<testo>", "includedServices": ["<servizio 1>", "..."] } }, "extras": { "extra1": { "name": "<nome extra>", "price": <numero>, "description": "<descrizione>" }, "extra2": { ... } } }`;
+                const result = await callGeminiAPI(prompt, true);
+                if (result.error || !result.packages) {
+                    renderAiPricingForm(document.getElementById('step-3'), description);
+                    document.getElementById('ai-price-result').innerHTML = `<p class="text-red-400">${result.error || "L'AI non è riuscita a generare i pacchetti. Riprova con una descrizione diversa."}</p>`;
+                } else {
+                    state.aiGeneratedService = result;
+                    renderPackages(document.getElementById('step-3'), result);
+                }
+            };
+            const promptForApiKey = () => {
+                const key = window.prompt("Per favore, inserisci la tua chiave API di Google Gemini.\n\nPuoi salvarla nel menu 'Configura' per non doverla inserire di nuovo.");
+                if (key) {
+                    CONFIG.apiKey = key;
+                    renderAiAssistantModal(); // Rirenderizza la modale per attivare i pulsanti
+                }
+            };
+            const recalculateQuoteFromDOM = () => {
+                const printableArea = document.getElementById('printable-area');
+                if (!printableArea) return;
+                let finalTotal = 0;
+                const getPrice = (el) => parseFloat(el.innerText.replace(/[^\d.,-]/g, '').replace(',', '.')) || 0;
+                
+                printableArea.querySelectorAll('[data-price-type]').forEach(el => {
+                    finalTotal += getPrice(el);
+                });
+
+                const finalTotalEl = document.getElementById('quote-final-total');
+                if (finalTotalEl) finalTotalEl.innerText = `€ ${finalTotal.toFixed(2)}`;
+            };
+
+            // --- GESTIONE CONFIGURAZIONE ---
+            const handleSaveConfig = () => {
+                CONFIG.photographerName = document.getElementById('config-name').value;
+                CONFIG.pIva = document.getElementById('config-piva').value;
+                CONFIG.homeAddress = document.getElementById('config-address').value;
+                CONFIG.phoneNumber = document.getElementById('config-phone').value;
+                CONFIG.instagramHandle = document.getElementById('config-instagram').value;
+                CONFIG.costPerKm = parseFloat(document.getElementById('config-cost-km').value);
+                CONFIG.equipment = document.getElementById('config-equipment').value;
+                CONFIG.apiKey = document.getElementById('config-api-key').value;
+                localStorage.setItem('photographerConfig', JSON.stringify(CONFIG));
+                document.getElementById('config-modal').classList.add('hidden');
+                document.getElementById('user-name-display').textContent = CONFIG.photographerName.split(' ')[0];
+                window.alert('Configurazione salvata!');
+            };
+            const loadConfig = () => {
+                const savedConfig = localStorage.getItem('photographerConfig');
+                if (savedConfig) {
+                    CONFIG = { ...CONFIG, ...JSON.parse(savedConfig) };
+                }
+                 document.getElementById('user-name-display').textContent = CONFIG.photographerName.split(' ')[0];
+            };
+            const saveCustomizationData = () => {
+                const clientNameEl = document.getElementById('client-name');
+                const quoteTitleEl = document.getElementById('quote-title');
+                if (clientNameEl) state.customizationData.clientName = clientNameEl.value;
+                if (quoteTitleEl) state.customizationData.quoteTitle = quoteTitleEl.value;
+            };
+            
+            // --- EVENT LISTENERS ---
+            document.addEventListener('click', (e) => {
+                if (e.target.closest('#step-1 .card.interactive')) { handleServiceSelect(e.target.closest('#step-1 .card.interactive').dataset.key); return; }
+                if (e.target.closest('#step-2 .card.interactive')) { handleClientProfileSelect(e.target.closest('#step-2 .card.interactive').dataset.key); return; }
+                if (e.target.closest('.package-select-btn')) { handlePackageSelect(e.target.closest('.package-select-btn').dataset.key); return; }
+                if (e.target.closest('.add-extra-btn')) { handleAddExtra(e.target.closest('.add-extra-btn').dataset.key); return; }
+                if (e.target.closest('.remove-extra-btn')) { handleRemoveExtra(e.target.closest('.remove-extra-btn').dataset.key); return; }
+                if (e.target.closest('[data-step]')) { const targetStep = parseInt(e.target.closest('[data-step]').dataset.step, 10); if (targetStep < state.currentStep) goToStep(targetStep); return; }
+                if (e.target.closest('.back-btn')) { goToStep(state.currentStep - 1); return;}
+                if (e.target.closest('#open-ai-assistant-btn')) { renderAiAssistantModal(); return; }
+                if (e.target.closest('.close-modal-btn')) { e.target.closest('.modal').classList.add('hidden'); return; }
+                if (e.target.closest('#generate-quote-btn')) { saveCustomizationData(); renderQuoteModal(); return; }
+                if (e.target.closest('#calculate-ai-price-btn')) { handleCalculateAiPrice(); return; }
+                if (e.target.closest('#recalculate-ai-btn')) { renderAiPricingForm(document.getElementById('step-3'), document.getElementById('ai-job-description')?.value || ''); return; }
+                if (e.target.closest('#ai-assistant-email-btn')) { handleGenerateEmail(); return; }
+                if (e.target.closest('#ai-assistant-creative-btn')) { handleGenerateCreativeBrief(); return; }
+                if (e.target.closest('#ai-assistant-vademecum-btn')) { handleGenerateVademecum(); return; }
+                if (e.target.closest('#config-btn')) { renderConfigModal(); return; }
+                if (e.target.closest('#save-config-btn')) { handleSaveConfig(); return; }
+                if (e.target.closest('#set-api-key-link')) { promptForApiKey(); return; }
+                if (e.target.closest('#copy-gemini-content-btn')) { 
+                    const content = document.getElementById('gemini-content').innerText;
+                    navigator.clipboard.writeText(content).then(() => window.alert('Testo copiato!'));
+                }
+            });
+            document.addEventListener('input', (e) => { 
+                if (e.target.closest('.cost-input')) { handleCostUpdate(); }
+                if(e.target.closest('#quote-modal-content [contenteditable="true"]')) { recalculateQuoteFromDOM(); }
+                if (e.target.matches('#client-name, #quote-title')) { saveCustomizationData(); }
+            });
+
+            // --- INITIALIZE ---
+            const initialize = () => {
+                loadConfig();
+                renderStepper();
+                renderServices();
+            };
+            initialize();
+        });
+    </script>
+</body>
+
+</html>
